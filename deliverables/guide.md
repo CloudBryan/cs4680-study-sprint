@@ -28,7 +28,7 @@ CS undergraduates in data structures, algorithms, and operating systems courses,
 **(a) Flashcard Flip warm-up (≈5 min)**
 1. Choose a topic from the **Study topic** dropdown: `All topics`, `Data Structures`, `Algorithms & Big-O`, or `Operating Systems`.
 2. Click the **Flashcards** tab (Flashcard Flip Mode, the default when the app opens).
-3. Read the prompt, say your answer out loud, then press `Space` (or click the card) to flip to the answer.
+3. Read the prompt, say your answer out loud, then press `Space` (or click the card) to flip to the answer. `Space` flips the card even if a button such as **Next →** has focus.
 4. Press `ArrowRight` or **Next →** for the next card, or **← Previous** to go back. The counter shows `Card X of Y` and the card's topic, and the deck wraps around at the end.
 
 **(b) Timed Practice Quiz (≈10 min)**
@@ -39,9 +39,10 @@ CS undergraduates in data structures, algorithms, and operating systems courses,
 5. After the last question, the **Quiz complete** summary shows your score (`correct / answered`), percent correct, and number missed.
 
 **(c) Retry Missed loop (until mastery)**
-1. On the summary screen, click **Retry Missed (N)**. A new round starts with only the questions you got wrong or let time out on.
-2. Check the retry round's score: when it's 100%, you've mastered that set. (Judge by the score, not the missed count, which carries over from earlier rounds.) If you missed nothing in the first place, Retry Missed shows "Nothing missed — you got them all!" instead of starting an empty quiz.
-3. Click **Restart quiz** to run the full question set for the topic again (this also clears your missed list).
+1. On the summary screen, click **Retry Missed (N)**, where *N* is the number you missed in the round you just finished. A new round starts with only those questions, including any where time ran out.
+2. Questions you answer correctly in a retry round drop out. The next **Retry Missed** contains only what you missed in *that* round, so the set shrinks each time.
+3. Repeat until a round has no misses. Retry Missed then shows "Nothing missed — you got them all!" instead of starting an empty quiz. That's mastery for this topic.
+4. Click **Restart quiz** to run the full question set for the topic again (this also clears your missed list).
 
 > Changing the study topic restarts the quiz (or jumps back to the first card). Switching to the **Timed quiz** tab always starts a new quiz, and switching away stops the timer.
 
@@ -49,15 +50,16 @@ CS undergraduates in data structures, algorithms, and operating systems courses,
 
 | Key | Action | Where it works |
 |---|---|---|
-| `Space` | Flip the current flashcard | Flashcards only |
+| `Space` | Flip the current card, exactly once | Flashcards only. Works whatever has focus (never presses a focused button and never scrolls the page). In the Timed quiz, `Space` does nothing. |
+| `Enter` | Press the focused button | Anywhere (standard browser behavior, e.g., **Next →**, an answer choice, **Next question →**, **Retry Missed**). `Enter` does not flip the flashcard; use `Space` or click it. |
 | `1` `2` `3` `4` | Select answer choice 1–4 | Timed quiz, before you answer (ignored once an answer is locked in or time is up) |
 | `ArrowRight` | Next card / next question | Flashcards: any time. Timed quiz: after you answer or time runs out. |
 
-The same legend appears at the bottom of the app: *Space = flip card · 1–4 = choose answer · → = next card or question.*
+The same legend appears at the bottom of the app: *Space = flip card (Flashcards) · Enter = press focused button · 1–4 = choose answer (Quiz) · → = next card or question.*
 
 **Tips**
 - Shortcuts are ignored while the **Study topic** dropdown has focus. After picking a topic, click anywhere on the page before using the keys.
-- If a button has keyboard focus (for example, right after you click **Next →**), `Space` presses that button instead of flipping the card. Click the card, or use `ArrowRight` to move on.
+- `Space` is reserved for flipping. To press a button from the keyboard, Tab to it and press `Enter`.
 - There's no keyboard shortcut for **← Previous**; use the button.
 
 ---
@@ -72,17 +74,18 @@ The same legend appears at the bottom of the app: *Space = flip card · 1–4 = 
 |---|---|---|---|---|---|
 | Array | O(1) / O(1) | O(n) / O(n) | O(n) / O(n) | O(n) / O(n) | O(n) |
 | Singly linked list | O(n) / O(n) | O(n) / O(n) | O(1) / O(1) ¹ | O(1) / O(1) ¹ | O(n) |
-| Stack | O(n) / O(n) | O(n) / O(n) | O(1) / O(1) (push) | O(1) / O(1) (pop) | O(n) |
-| Queue | O(n) / O(n) | O(n) / O(n) | O(1) / O(1) (enqueue) | O(1) / O(1) (dequeue) | O(n) |
+| Stack | N/A (ADT) ⁵ | N/A (ADT) ⁵ | O(1) / O(1) (push) | O(1) / O(1) (pop) | O(n) |
+| Queue | N/A (ADT) ⁵ | N/A (ADT) ⁵ | O(1) / O(1) (enqueue) | O(1) / O(1) (dequeue) | O(n) |
 | Hash table | N/A | O(1) / O(n) | O(1) / O(n) | O(1) / O(n) | O(n) |
 | BST (unbalanced) | O(log n) / O(n) | O(log n) / O(n) | O(log n) / O(n) | O(log n) / O(n) | O(n) |
 | Balanced BST (AVL / Red-Black) | O(log n) / O(log n) | O(log n) / O(log n) | O(log n) / O(log n) | O(log n) / O(log n) | O(n) |
-| Binary heap (min/max) | O(1) / O(1) ² | O(n) / O(n) | O(log n) / O(log n) ³ | O(log n) / O(log n) ⁴ | O(n) |
+| Binary heap (min/max) | O(1) / O(1) ² | O(n) / O(n) | O(log n) / O(log n) ³ | Delete root (extract-min/max): O(log n) / O(log n) ⁴ | O(n) |
 
 ¹ Insert or delete **at the head**, or after a node you already hold a pointer to. Inserting or deleting at an arbitrary position or by value needs an O(n) traversal first. (Deleting the tail of a *singly* linked list is O(n).)
 ² Peek at the root (min or max) only. Accessing any other element means searching.
 ³ Sift-up is bounded by tree height, O(log n). For random insertion order the *expected* cost is O(1), but O(log n) is the standard bound to quote.
-⁴ Extract-min/max (delete root) followed by sift-down.
+⁴ Delete root only: swap in the last element, then sift down, bounded by the O(log n) height. Deleting an **arbitrary** item is O(n) overall without an auxiliary index (O(n) to find it, then O(log n) to sift). With an index from item to position, it drops to O(log n).
+⁵ Stacks and queues are abstract data types defined by their operations, not by indexed access or search. **Stack:** push, pop, peek are O(1). **Queue:** enqueue, dequeue, peek/front are O(1). That assumes a dynamic array (push is amortized O(1)), a linked list, or a circular buffer for the queue. Looking up an arbitrary element means scanning the underlying array or list, which is O(n), but that isn't part of the ADT.
 
 **Key takeaways**
 - An unbalanced BST degrades to a linked list (O(n)) when keys arrive in sorted order. Self-balancing trees guarantee O(log n).
@@ -179,8 +182,8 @@ What's in `study_app.html`, checked against the app itself:
 | Quiz timer | **30 seconds** per question, turning red at 8 s. A timeout shows **Time up**, counts as missed, and reveals the explanations. |
 | Score counter | Live `Score correct / answered · %`. Shows `0%` before any answers, never `NaN%`. |
 | End-of-quiz summary | **Quiz complete** screen with `correct / answered`, percent correct, missed count, and **Retry Missed (N)** and **Restart quiz** buttons |
-| Retry Missed | Starts a round with only missed questions. With nothing missed, shows "Nothing missed — you got them all!" |
-| Shortcuts | `Space` flip · `1`–`4` answer · `ArrowRight` next (legend shown in the app) |
+| Retry Missed | Starts a round with only the questions missed (including timeouts) in the most recent round. Questions answered correctly drop out of the next retry. When the latest round had no misses, shows "Nothing missed — you got them all!" |
+| Shortcuts | `Space` flip (Flashcards only, regardless of focus) · `Enter` press focused button · `1`–`4` answer (Quiz) · `ArrowRight` next (legend shown in the app) |
 | Requirements | None. A single offline HTML file. |
 
 **What the app's cards and questions cover, by topic**
