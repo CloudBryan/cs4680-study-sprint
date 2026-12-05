@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudySprint Prep — CS &amp; Algorithms Trainer (Single-Agent Baseline)</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #273449; --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --good: #22c55e; --bad: #ef4444; --warn: #f59e0b; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  header { padding: 1rem 1.5rem; background: var(--panel); border-bottom: 1px solid #334155; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 1.35rem; }
+  header h1 span { color: var(--accent); }
+  .score { font-weight: 600; background: var(--panel2); padding: .4rem .8rem; border-radius: 999px; }
+  .score b { color: var(--good); }
+  main { max-width: 860px; margin: 0 auto; padding: 1.25rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
+  .group { display: flex; gap: .35rem; flex-wrap: wrap; }
+  .label { color: var(--muted); font-size: .85rem; margin-right: .25rem; }
+  button { font: inherit; cursor: pointer; border: 1px solid #475569; background: var(--panel2); color: var(--text); padding: .45rem .9rem; border-radius: 8px; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .retry.active { background: var(--warn); border-color: var(--warn); }
+  .status { color: var(--muted); font-size: .9rem; margin-bottom: .5rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+  .tag { font-size: .75rem; padding: .1rem .5rem; border-radius: 999px; background: #334155; color: var(--accent); }
+
+  /* Flashcard */
+  .card-wrap { perspective: 1200px; }
+  .card { position: relative; min-height: 260px; transition: transform .5s; transform-style: preserve-3d; cursor: pointer; }
+  .card.flipped { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--panel); border: 1px solid #334155; border-radius: var(--radius); padding: 1.5rem; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+  .face.back { transform: rotateY(180deg); background: #16243a; border-color: var(--accent); }
+  .face h2 { margin: 0 0 .5rem; font-size: 1.4rem; }
+  .face p { margin: 0; font-size: 1.05rem; }
+  .face small { position: absolute; bottom: .75rem; color: var(--muted); }
+
+  /* Quiz */
+  .quiz { background: var(--panel); border: 1px solid #334155; border-radius: var(--radius); padding: 1.5rem; }
+  .quiz h2 { margin-top: 0; font-size: 1.2rem; }
+  .options { display: grid; gap: .5rem; }
+  .options button { text-align: left; padding: .7rem 1rem; }
+  .options button .key { display: inline-block; width: 1.6rem; height: 1.6rem; line-height: 1.6rem; text-align: center; border-radius: 6px; background: #334155; margin-right: .6rem; font-size: .85rem; }
+  .options button.correct { background: rgba(34,197,94,.2); border-color: var(--good); }
+  .options button.wrong { background: rgba(239,68,68,.2); border-color: var(--bad); }
+  .explain { margin-top: 1rem; padding: .9rem 1rem; border-radius: 8px; border-left: 4px solid var(--accent); background: var(--panel2); }
+  .explain.ok { border-left-color: var(--good); }
+  .explain.no { border-left-color: var(--bad); }
+
+  .nav { display: flex; justify-content: space-between; gap: .5rem; margin-top: 1rem; flex-wrap: wrap; }
+  .empty { text-align: center; padding: 2rem; background: var(--panel); border-radius: var(--radius); color: var(--muted); }
+  .help { margin-top: 1.5rem; font-size: .85rem; color: var(--muted); }
+  kbd { background: #334155; border-radius: 4px; padding: .05rem .4rem; font-family: ui-monospace, monospace; color: var(--text); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>StudySprint <span>Prep</span></h1>
+  <div class="score" id="score" aria-live="polite">Score: <b>0</b> / 0 (0%)</div>
+</header>
+
+<main>
+  <div class="controls">
+    <div class="group" role="group" aria-label="Mode">
+      <span class="label">Mode:</span>
+      <button id="mode-flash" class="active">Flashcards</button>
+      <button id="mode-quiz">Practice Quiz</button>
+    </div>
+    <div class="group" role="group" aria-label="Topic filter" id="topics">
+      <span class="label">Topic:</span>
+    </div>
+    <div class="group">
+      <button id="retry" class="retry" aria-pressed="false">Retry Missed (0)</button>
+      <button id="reset">Reset Score</button>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div id="stage"></div>
+
+  <div class="help">
+    <strong>Shortcuts:</strong> <kbd>Space</kbd> flip card &nbsp;·&nbsp; <kbd>1</kbd>–<kbd>4</kbd> answer quiz option &nbsp;·&nbsp;
+    <kbd>→</kbd> next &nbsp;·&nbsp; <kbd>←</kbd> previous.
+    In Flashcard mode, mark cards as <em>Got it</em> or <em>Missed</em> after flipping; missed cards and wrong quiz answers feed <em>Retry Missed</em>.
+  </div>
+</main>
+
+<script>
+const TOPICS = ["All", "Data Structures", "Algorithms & Big-O", "Operating Systems"];
+
+const FLASHCARDS = [
+  // Data Structures
+  { id: "f1", topic: "Data Structures", front: "Stack", back: "LIFO structure. push/pop/peek are O(1). Used for call stacks, undo, DFS, and expression parsing." },
+  { id: "f2", topic: "Data Structures", front: "Queue", back: "FIFO structure. enqueue/dequeue are O(1) (with a linked list or circular buffer). Used for BFS and scheduling." },
+  { id: "f3", topic: "Data Structures", front: "Hash Table", back: "Maps keys to buckets via a hash function. Average O(1) insert/lookup/delete; worst case O(n) when many keys collide." },
+  { id: "f4", topic: "Data Structures", front: "Binary Search Tree (BST)", back: "Left subtree < node < right subtree. Search/insert/delete are O(log n) if balanced, O(n) worst case if degenerate." },
+  { id: "f5", topic: "Data Structures", front: "Binary Heap", back: "Complete tree satisfying the heap property. Peek min/max O(1); insert and extract O(log n); build-heap O(n). Backs priority queues." },
+  // Algorithms & Big-O
+  { id: "f6", topic: "Algorithms & Big-O", front: "Binary Search", back: "Halves a sorted search space each step. O(log n) time, O(1) space (iterative). Requires sorted, random-access data." },
+  { id: "f7", topic: "Algorithms & Big-O", front: "Merge Sort", back: "Divide-and-conquer, stable. O(n log n) in best, average and worst case; O(n) auxiliary space." },
+  { id: "f8", topic: "Algorithms & Big-O", front: "Quick Sort", back: "Partition around a pivot. O(n log n) average, O(n²) worst (bad pivots). In-place with O(log n) average stack space; not stable." },
+  { id: "f9", topic: "Algorithms & Big-O", front: "Big-O Notation", back: "An asymptotic upper bound on growth rate. Drop constants and lower-order terms: 3n² + 5n + 2 → O(n²)." },
+  { id: "f10", topic: "Algorithms & Big-O", front: "BFS vs. DFS", back: "BFS uses a queue and finds shortest paths in unweighted graphs; DFS uses a stack/recursion. Both O(V + E) with an adjacency list." },
+  // Operating Systems
+  { id: "f11", topic: "Operating Systems", front: "Process vs. Thread", back: "A process has its own address space; threads within a process share memory and resources but have their own stack and registers." },
+  { id: "f12", topic: "Operating Systems", front: "Deadlock (Coffman conditions)", back: "Requires all four: mutual exclusion, hold and wait, no preemption, and circular wait. Breaking any one prevents deadlock." },
+  { id: "f13", topic: "Operating Systems", front: "Virtual Memory & Paging", back: "Maps virtual pages to physical frames via page tables. A page fault occurs when a referenced page is not in RAM. TLB caches translations." },
+  { id: "f14", topic: "Operating Systems", front: "Mutex vs. Semaphore", back: "A mutex is a lock owned by one thread at a time. A counting semaphore allows up to N concurrent holders and supports signaling." },
+  { id: "f15", topic: "Operating Systems", front: "Round Robin Scheduling", back: "Preemptive: each process gets a fixed time quantum in turn. Fair and responsive; too small a quantum causes heavy context-switch overhead." }
+];
+
+const QUIZ = [
+  // Data Structures
+  { id: "q1", topic: "Data Structures", q: "Which data structure gives average O(1) lookup by key?",
+    options: ["Sorted array", "Hash table", "Balanced BST", "Singly linked list"], answer: 1,
+    explain: "Hash tables compute a bucket index directly from the key, giving average O(1) lookup. Balanced BSTs are O(log n); sorted arrays are O(log n) with binary search; linked lists are O(n)." },
+  { id: "q2", topic: "Data Structures", q: "Which structure is the natural choice for implementing an undo feature?",
+    options: ["Queue", "Stack", "Heap", "Graph"], answer: 1,
+    explain: "Undo reverses the most recent action first — Last In, First Out — which is exactly a stack." },
+  { id: "q3", topic: "Data Structures", q: "What is the worst-case search time in an unbalanced BST with n nodes?",
+    options: ["O(1)", "O(log n)", "O(n)", "O(n log n)"], answer: 2,
+    explain: "Inserting sorted keys produces a degenerate tree shaped like a linked list, so search can visit all n nodes: O(n)." },
+  { id: "q4", topic: "Data Structures", q: "What is the time complexity of extracting the minimum from a binary min-heap?",
+    options: ["O(1)", "O(log n)", "O(n)", "O(n log n)"], answer: 1,
+    explain: "Reading the min is O(1), but removing it requires moving the last element to the root and sifting down the tree's height: O(log n)." },
+  // Algorithms & Big-O
+  { id: "q5", topic: "Algorithms & Big-O", q: "Which sorting algorithm guarantees O(n log n) time in the worst case?",
+    options: ["Quick sort", "Insertion sort", "Merge sort", "Bubble sort"], answer: 2,
+    explain: "Merge sort always splits evenly and merges in linear time, giving O(n log n) worst case. Quick sort degrades to O(n²) with poor pivots; insertion and bubble are O(n²)." },
+  { id: "q6", topic: "Algorithms & Big-O", q: "Binary search requires which precondition?",
+    options: ["The data is sorted", "The data has no duplicates", "The data is in a linked list", "The data fits in cache"], answer: 0,
+    explain: "Binary search discards half the range based on comparison with the middle element, which is only valid if the data is sorted (and randomly accessible for O(log n))." },
+  { id: "q7", topic: "Algorithms & Big-O", q: "Simplify: O(4n² + 10n log n + 7)",
+    options: ["O(n log n)", "O(n²)", "O(4n²)", "O(n³)"], answer: 1,
+    explain: "Keep the fastest-growing term and drop constants: n² dominates n log n, so the result is O(n²)." },
+  { id: "q8", topic: "Algorithms & Big-O", q: "Which traversal finds the shortest path (fewest edges) in an unweighted graph?",
+    options: ["Depth-first search", "Breadth-first search", "In-order traversal", "Dijkstra with negative weights"], answer: 1,
+    explain: "BFS explores nodes in order of distance from the source, so the first time it reaches a node is via a fewest-edges path." },
+  // Operating Systems
+  { id: "q9", topic: "Operating Systems", q: "Which is NOT one of the four Coffman conditions for deadlock?",
+    options: ["Mutual exclusion", "Hold and wait", "Preemption", "Circular wait"], answer: 2,
+    explain: "The condition is NO preemption. If resources can be preempted, deadlock cannot occur. The other three are required conditions." },
+  { id: "q10", topic: "Operating Systems", q: "What do threads in the same process share?",
+    options: ["Stack", "Program counter", "Heap and global memory", "Register set"], answer: 2,
+    explain: "Threads share the process's address space (code, heap, globals, open files) but each has its own stack, program counter and registers." },
+  { id: "q11", topic: "Operating Systems", q: "A page fault occurs when…",
+    options: ["A process divides by zero", "A referenced page is not currently in physical memory", "The TLB is full", "Two threads write the same variable"], answer: 1,
+    explain: "On a page fault the OS loads the missing page from disk into a physical frame, updates the page table, and restarts the instruction." },
+  { id: "q12", topic: "Operating Systems", q: "What is the main downside of a very small time quantum in Round Robin scheduling?",
+    options: ["Starvation of short jobs", "Excessive context-switch overhead", "It becomes FCFS", "Deadlock"], answer: 1,
+    explain: "Each quantum expiry triggers a context switch; a tiny quantum means the CPU spends a large fraction of time switching instead of working. (A very LARGE quantum degrades to FCFS.)" }
+];
+
+// ---------- State ----------
+const state = {
+  mode: "flash",        // "flash" | "quiz"
+  topic: "All",
+  retry: false,
+  index: 0,
+  flipped: false,
+  correct: 0,
+  answered: 0,
+  missed: new Set(),    // ids of missed flashcards and quiz questions
+  quizAnswers: {}       // id -> chosen index (for the current pass)
+};
+
+const $ = (id) => document.getElementById(id);
+
+function deck() {
+  const src = state.mode === "flash" ? FLASHCARDS : QUIZ;
+  return src.filter(item =>
+    (state.topic === "All" || item.topic === state.topic) &&
+    (!state.retry || state.missed.has(item.id))
+  );
+}
+
+function missedCountForMode() {
+  const src = state.mode === "flash" ? FLASHCARDS : QUIZ;
+  return src.filter(i => state.missed.has(i.id) && (state.topic === "All" || i.topic === state.topic)).length;
+}
+
+// ---------- Rendering ----------
+function renderTopics() {
+  const wrap = $("topics");
+  TOPICS.forEach(t => {
+    const b = document.createElement("button");
+    b.textContent = t;
+    b.dataset.topic = t;
+    b.addEventListener("click", () => { state.topic = t; state.index = 0; state.flipped = false; state.snapshot = null; render(); });
+    wrap.appendChild(b);
+  });
+}
+
+function renderScore() {
+  const pct = state.answered ? Math.round(100 * state.correct / state.answered) : 0;
+  $("score").innerHTML = `Score: <b>${state.correct}</b> / ${state.answered} (${pct}%)`;
+}
+
+function render() {
+  document.querySelectorAll("#topics button").forEach(b => b.classList.toggle("active", b.dataset.topic === state.topic));
+  $("mode-flash").classList.toggle("active", state.mode === "flash");
+  $("mode-quiz").classList.toggle("active", state.mode === "quiz");
+  const mc = missedCountForMode();
+  $("retry").textContent = state.retry ? `Show All (missed: ${mc})` : `Retry Missed (${mc})`;
+  $("retry").classList.toggle("active", state.retry);
+  $("retry").setAttribute("aria-pressed", String(state.retry));
+  renderScore();
+
+  const d = deck();
+  if (state.index >= d.length) state.index = Math.max(0, d.length - 1);
+  const stage = $("stage");
+
+  if (d.length === 0) {
+    $("status").textContent = "";
+    stage.innerHTML = `<div class="empty">${state.retry
+      ? "🎉 No missed items in this topic. Turn off <strong>Retry Missed</strong> to study everything."
+      : "No items for this filter."}</div>`;
+    return;
+  }
+
+  const item = d[state.index];
+  $("status").innerHTML = `<span>${state.mode === "flash" ? "Card" : "Question"} ${state.index + 1} of ${d.length}${state.retry ? " · Retry Missed" : ""}</span><span class="tag">${item.topic}</span>`;
+
+  if (state.mode === "flash") renderFlash(item, stage);
+  else renderQuiz(item, stage, d);
+}
+
+function renderFlash(card, stage) {
+  stage.innerHTML = `
+    <div class="card-wrap">
+      <div class="card ${state.flipped ? "flipped" : ""}" id="card" role="button" tabindex="0" aria-label="Flashcard, press Space to flip">
+        <div class="face front"><h2>${card.front}</h2><small>Click or press Space to flip</small></div>
+        <div class="face back"><p>${card.back}</p><small>${card.front}</small></div>
+      </div>
+    </div>
+    <div class="nav">
+      <button id="prev">← Prev</button>
+      <div class="group">
+        <button id="mark-miss" ${state.flipped ? "" : "disabled"}>✗ Missed</button>
+        <button id="mark-got" ${state.flipped ? "" : "disabled"}>✓ Got it</button>
+      </div>
+      <button id="next">Next →</button>
+    </div>`;
+  $("card").addEventListener("click", flip);
+  $("prev").addEventListener("click", prev);
+  $("next").addEventListener("click", next);
+  $("mark-miss").addEventListener("click", () => markCard(card, false));
+  $("mark-got").addEventListener("click", () => markCard(card, true));
+}
+
+function renderQuiz(q, stage, d) {
+  const chosen = state.quizAnswers[q.id];
+  const done = chosen !== undefined;
+  const opts = q.options.map((o, i) => {
+    let cls = "";
+    if (done && i === q.answer) cls = "correct";
+    else if (done && i === chosen) cls = "wrong";
+    return `<button data-i="${i}" class="${cls}" ${done ? "disabled" : ""}><span class="key">${i + 1}</span>${o}</button>`;
+  }).join("");
+  const ok = done && chosen === q.answer;
+  stage.innerHTML = `
+    <div class="quiz">
+      <h2>${q.q}</h2>
+      <div class="options">${opts}</div>
+      ${done ? `<div class="explain ${ok ? "ok" : "no"}" aria-live="polite"><strong>${ok ? "✓ Correct!" : "✗ Not quite — correct answer: " + q.options[q.answer]}</strong><br>${q.explain}</div>` : ""}
+    </div>
+    <div class="nav">
+      <button id="prev">← Prev</button>
+      <span class="label">${Object.keys(state.quizAnswers).filter(id => d.some(x => x.id === id)).length} of ${d.length} answered this pass</span>
+      <button id="next">Next →</button>
+    </div>`;
+  stage.querySelectorAll(".options button").forEach(b => b.addEventListener("click", () => answer(+b.dataset.i)));
+  $("prev").addEventListener("click", prev);
+  $("next").addEventListener("click", next);
+}
+
+// ---------- Actions ----------
+function flip() {
+  if (state.mode !== "flash" || deck().length === 0) return;
+  state.flipped = !state.flipped;
+  const c = $("card");
+  if (c) c.classList.toggle("flipped", state.flipped);
+  ["mark-miss", "mark-got"].forEach(id => { const b = $(id); if (b) b.disabled = !state.flipped; });
+}
+
+function markCard(card, gotIt) {
+  state.answered++;
+  if (gotIt) { state.correct++; state.missed.delete(card.id); }
+  else state.missed.add(card.id);
+  advanceAfterMark();
+}
+
+function answer(i) {
+  if (state.mode !== "quiz") return;
+  const d = deck();
+  const q = d[state.index];
+  if (!q || i < 0 || i >= q.options.length || state.quizAnswers[q.id] !== undefined) return;
+  state.quizAnswers[q.id] = i;
+  state.answered++;
+  if (i === q.answer) { state.correct++; state.missed.delete(q.id); }
+  else state.missed.add(q.id);
+  // In retry mode the deck may shrink after a correct answer; keep the item visible
+  // until the user moves on by rendering against a snapshot.
+  renderSnapshot(q, d);
+}
+
+// Render the answered question even if it just left the retry deck.
+function renderSnapshot(q, d) {
+  renderScore();
+  const mc = missedCountForMode();
+  $("retry").textContent = state.retry ? `Show All (missed: ${mc})` : `Retry Missed (${mc})`;
+  state.snapshot = { q, d };
+  renderQuiz(q, $("stage"), d);
+}
+
+function advanceAfterMark() {
+  // In retry mode a "Got it" card leaves the deck; index stays to show the next one.
+  const before = state.index;
+  state.flipped = false;
+  const d = deck();
+  if (!state.retry) state.index = (before + 1) % Math.max(1, d.length);
+  else if (state.index >= d.length) state.index = 0;
+  render();
+}
+
+function next() {
+  state.flipped = false;
+  if (state.snapshot) {
+    // Move past the snapshot question within the current (possibly smaller) deck.
+    const { q } = state.snapshot;
+    state.snapshot = null;
+    const d = deck();
+    const pos = d.findIndex(x => x.id === q.id);
+    if (pos === -1) { if (state.index >= d.length) state.index = 0; }  // it left the deck; same index = next item
+    else state.index = (pos + 1) % d.length;
+    render(); return;
+  }
+  const d = deck();
+  if (d.length) state.index = (state.index + 1) % d.length;
+  render();
+}
+
+function prev() {
+  state.flipped = false;
+  state.snapshot = null;
+  const d = deck();
+  if (d.length) state.index = (state.index - 1 + d.length) % d.length;
+  render();
+}
+
+function setMode(m) {
+  state.mode = m; state.index = 0; state.flipped = false; state.snapshot = null;
+  render();
+}
+
+function toggleRetry() {
+  state.retry = !state.retry; state.index = 0; state.flipped = false; state.snapshot = null;
+  // Fresh attempt at missed quiz questions
+  if (state.retry) QUIZ.forEach(q => { if (state.missed.has(q.id)) delete state.quizAnswers[q.id]; });
+  render();
+}
+
+function resetAll() {
+  state.correct = 0; state.answered = 0; state.missed.clear(); state.quizAnswers = {};
+  state.retry = false; state.index = 0; state.flipped = false; state.snapshot = null;
+  render();
+}
+
+// ---------- Wiring ----------
+$("mode-flash").addEventListener("click", () => setMode("flash"));
+$("mode-quiz").addEventListener("click", () => setMode("quiz"));
+$("retry").addEventListener("click", toggleRetry);
+$("reset").addEventListener("click", resetAll);
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea") return;
+
+  if (e.code === "Space" || e.key === " ") {
+    // Space always flips in flashcard mode (and never "clicks" the focused button).
+    e.preventDefault();
+    if (state.mode === "flash") flip();
+  } else if (["1", "2", "3", "4"].includes(e.key)) {
+    if (state.mode === "quiz") { e.preventDefault(); answer(Number(e.key) - 1); }
+  } else if (e.key === "ArrowRight") {
+    e.preventDefault(); next();
+  } else if (e.key === "ArrowLeft") {
+    e.preventDefault(); prev();
+  }
+});
+
+renderTopics();
+render();
+</script>
+</body>
+</html>
